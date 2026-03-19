@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "skills": {
+    "nextjs-expert": {
+      "name": "Nextjs Expert",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=nextjs-expert",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "ui-ux-pro-max": {
+      "name": "UI/UX Pro Max",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=ui-ux-pro-max",
+      "source": "skillhub",
+      "version": "0.1.0"
+    },
+    "tavily": {
+      "name": "Tavily AI Search",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=tavily",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "react-performance": {
+      "name": "React Performance",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=react-performance",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "react-component-generator": {
+      "name": "React Component Generator",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=react-component-generator",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "react": {
+      "name": "React",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=react",
+      "source": "skillhub",
+      "version": "1.0.4"
+    },
+    "react-expert": {
+      "name": "React Expert",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=react-expert",
+      "source": "skillhub",
+      "version": "0.1.0"
+    },
+    "react-best-practices": {
+      "name": "React Best Practices",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=react-best-practices",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "skill-vetter": {
+      "name": "Skill Vetter",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=skill-vetter",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "find-skills": {
+      "name": "Find Skills",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=find-skills",
+      "source": "skillhub",
+      "version": "0.1.0"
+    },
+    "prisma": {
+      "name": "Prisma",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=prisma",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "mongodb": {
+      "name": "MongoDB",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=mongodb",
+      "source": "skillhub",
+      "version": "1.0.1"
+    },
+    "nodejs-patterns": {
+      "name": "Nodejs Patterns",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=nodejs-patterns",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "nodejs": {
+      "name": "NodeJS",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=nodejs",
+      "source": "skillhub",
+      "version": "1.0.1"
+    },
+    "database-designer": {
+      "name": "Database Designer",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=database-designer",
+      "source": "skillhub",
+      "version": "2.1.1"
+    },
+    "db": {
+      "name": "db",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=db",
+      "source": "skillhub",
+      "version": ""
+    },
+    "db-schema-gen": {
+      "name": "DB Schema Generator",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=db-schema-gen",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "mongo-db": {
+      "name": "Mongo Db Client Tool",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=mongo-db",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "docker-compose-generator": {
+      "name": "Docker Compose Generator",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=docker-compose-generator",
+      "source": "skillhub",
+      "version": "1.0.1"
+    },
+    "nodejs-security-audit": {
+      "name": "Node.js Security Audit",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=nodejs-security-audit",
+      "source": "skillhub",
+      "version": "1.0.0"
+    },
+    "nodejs-project-arch": {
+      "name": "Node.js Project Architecture",
+      "zip_url": "https://lightmake.site/api/v1/download?slug=nodejs-project-arch",
+      "source": "skillhub",
+      "version": "1.1.0"
+    }
+  }
+}
