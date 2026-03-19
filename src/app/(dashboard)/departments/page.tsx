@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +32,7 @@ import { Plus, Pencil, Trash2, Loader2, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { useDepartments, useDeleteDepartment, useSaveDepartment } from "@/hooks/use-departments";
 
 interface Department {
   id: string;
@@ -52,13 +53,9 @@ function flattenTree(items: Department[], depth = 0): (Department & { depth: num
 }
 
 export default function DepartmentsPage() {
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [flatList, setFlatList] = useState<(Department & { depth: number })[]>([]);
-  const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editDept, setEditDept] = useState<Department | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Department | null>(null);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "",
@@ -67,21 +64,15 @@ export default function DepartmentsPage() {
     sort: "0",
   });
 
-  async function fetchDepartments() {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/departments");
-      const data = await res.json();
-      setDepartments(data.data);
-      setFlatList(flattenTree(data.data));
-    } finally {
-      setLoading(false);
-    }
-  }
+  // ✅ 使用 TanStack Query（带缓存）
+  const { data: departments, isLoading } = useDepartments();
+  const deleteDepartment = useDeleteDepartment();
+  const saveDepartment = useSaveDepartment();
 
-  useEffect(() => {
-    fetchDepartments();
-  }, []);
+  // 使用 useMemo 优化树形结构展开
+  const flatList = useMemo(() => {
+    return departments ? flattenTree(departments) : [];
+  }, [departments]);
 
   useEffect(() => {
     if (editDept) {
@@ -99,48 +90,35 @@ export default function DepartmentsPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
     setError("");
     try {
-      const url = editDept ? `/api/departments/${editDept.id}` : "/api/departments";
-      const method = editDept ? "PATCH" : "POST";
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      // ✅ 使用 TanStack Query mutation（自动刷新）
+      await saveDepartment.mutateAsync({
+        id: editDept?.id,
+        data: {
           name: form.name,
-          description: form.description || null,
-          parentId: form.parentId || null,
-          sort: Number(form.sort),
-        }),
+          description: form.description || undefined,
+          parentId: form.parentId || undefined,
+        },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error);
-        return;
-      }
-      fetchDepartments();
       setDialogOpen(false);
       toast.success(editDept ? "部门已更新" : "部门创建成功");
-    } catch {
-      setError("网络错误");
-    } finally {
-      setSaving(false);
+    } catch (err: any) {
+      setError(err.message || "操作失败");
     }
   }
 
   async function handleDelete() {
     if (!deleteTarget) return;
-    const res = await fetch(`/api/departments/${deleteTarget.id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error ?? "删除失败，请重试");
+    try {
+      // ✅ 使用 TanStack Query mutation（自动刷新）
+      await deleteDepartment.mutateAsync(deleteTarget.id);
+      toast.success(`部门「${deleteTarget.name}」已删除`);
+    } catch (err: any) {
+      toast.error(err.message || "删除失败");
+    } finally {
       setDeleteTarget(null);
-      return;
     }
-    toast.success(`部门「${deleteTarget.name}」已删除`);
-    fetchDepartments();
-    setDeleteTarget(null);
   }
 
   // 编辑时排除自身及其子孙节点作为父部门选项
@@ -198,7 +176,7 @@ export default function DepartmentsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading
+              {isLoading
                 ? Array.from({ length: 4 }).map((_, i) => (
                     <TableRow key={i}>
                       <TableCell><Skeleton className="h-4 w-24" /></TableCell>
@@ -335,8 +313,8 @@ export default function DepartmentsPage() {
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                 取消
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" disabled={saveDepartment.isPending}>
+                {saveDepartment.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {editDept ? "保存" : "创建"}
               </Button>
             </DialogFooter>

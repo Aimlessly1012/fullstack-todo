@@ -19,6 +19,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { UserDialog } from "@/components/users/user-dialog";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { useDebounce } from "@/hooks/use-debounce";
+import { useUsers, useDeleteUser, useToggleUserStatus } from "@/hooks/use-users";
 
 interface User {
   id: string;
@@ -41,58 +43,43 @@ interface User {
 }
 
 export default function UsersPage() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editUser, setEditUser] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
 
-  async function fetchUsers() {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        pageSize: "10",
-        ...(keyword && { keyword }),
-      });
-      const res = await fetch(`/api/users?${params}`);
-      const data = await res.json();
-      setUsers(data.data);
-      setTotal(data.total);
-    } finally {
-      setLoading(false);
-    }
-  }
+  // ✅ 优化 1: 使用防抖，500ms 后才触发搜索
+  const debouncedKeyword = useDebounce(keyword, 500);
 
-  useEffect(() => {
-    fetchUsers();
-  }, [page, keyword]);
+  // ✅ 优化 2: 使用 TanStack Query 获取数据（带缓存）
+  const { data, isLoading, refetch } = useUsers(page, debouncedKeyword);
+  const deleteUser = useDeleteUser();
+  const toggleStatus = useToggleUserStatus();
+
+  const users = data?.data || [];
+  const total = data?.total || 0;
 
   async function handleDelete() {
     if (!deleteTarget) return;
-    const res = await fetch(`/api/users/${deleteTarget.id}`, { method: "DELETE" });
-    if (res.ok) {
+    try {
+      await deleteUser.mutateAsync(deleteTarget.id);
       toast.success(`用户「${deleteTarget.name || deleteTarget.email}」已删除`);
-      fetchUsers();
-    } else {
+    } catch {
       toast.error("删除失败，请重试");
     }
     setDeleteTarget(null);
   }
 
   async function handleToggleStatus(user: User) {
-    const res = await fetch(`/api/users/${user.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: !user.status }),
-    });
-    if (res.ok) {
+    try {
+      // ✅ 优化 3: 乐观更新，立即响应无需等待
+      await toggleStatus.mutateAsync({
+        userId: user.id,
+        status: !user.status,
+      });
       toast.success(`用户已${!user.status ? "启用" : "禁用"}`);
-      fetchUsers();
-    } else {
+    } catch {
       toast.error("操作失败");
     }
   }
@@ -145,7 +132,7 @@ export default function UsersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading
+              {isLoading
                 ? Array.from({ length: 5 }).map((_, i) => (
                     <TableRow key={i}>
                       <TableCell>
@@ -264,7 +251,7 @@ export default function UsersPage() {
         user={editUser}
         onClose={() => setDialogOpen(false)}
         onSuccess={() => {
-          fetchUsers();
+          refetch();  // ✅ 重新获取数据
           toast.success(editUser ? "用户信息已更新" : "用户创建成功");
         }}
       />

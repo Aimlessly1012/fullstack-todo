@@ -33,6 +33,8 @@ import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { useDepartments } from "@/hooks/use-departments";
+import { useRoles, usePermissions, useDeleteRole, useSaveRole } from "@/hooks/use-roles";
 
 interface Permission {
   id: string;
@@ -60,17 +62,10 @@ interface DepartmentRole {
 }
 
 export default function RolesPage() {
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedDeptId, setSelectedDeptId] = useState<string>("");
-  const [roles, setRoles] = useState<DepartmentRole[]>([]);
-  const [permissions, setPermissions] = useState<Permission[]>([]);
-  const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editRole, setEditRole] = useState<DepartmentRole | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<DepartmentRole | null>(
-    null
-  );
-  const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DepartmentRole | null>(null);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
     name: "",
@@ -78,48 +73,21 @@ export default function RolesPage() {
     permissionIds: [] as string[],
   });
 
-  // 获取部门列表
+  // ✅ 使用 TanStack Query 获取数据（带缓存）
+  const { data: departments, isLoading: loadingDepts } = useDepartments();
+  const { data: roles, isLoading: loadingRoles } = useRoles(selectedDeptId);
+  const { data: permissions } = usePermissions();
+  const deleteRole = useDeleteRole();
+  const saveRole = useSaveRole();
+
+  // 设置默认选中第一个部门
   useEffect(() => {
-    fetch("/api/departments")
-      .then((r) => r.json())
-      .then((d) => {
-        setDepartments(d.data);
-        if (d.data.length > 0) {
-          setSelectedDeptId(d.data[0].id);
-        }
-        setLoading(false);
-      });
+    if (departments && departments.length > 0 && !selectedDeptId) {
+      setSelectedDeptId(departments[0].id);
+    }
+  }, [departments, selectedDeptId]);
 
-    // 获取权限列表
-    fetch("/api/permissions")
-      .then((r) => r.json())
-      .then((d) => {
-        // 展开树形结构为平铺列表
-        function flatten(items: any[]): any[] {
-          return items.flatMap((item: any) => [
-            item,
-            ...flatten(item.children || []),
-          ]);
-        }
-        setPermissions(flatten(d.data));
-      });
-  }, []);
-
-  // 当选择的部门改变时，获取该部门的角色
-  useEffect(() => {
-    if (!selectedDeptId) return;
-
-    setLoading(true);
-    fetch(`/api/departments/${selectedDeptId}/roles`)
-      .then((r) => r.json())
-      .then((d) => {
-        setRoles(d.data);
-        setLoading(false);
-      })
-      .catch(() => {
-        setLoading(false);
-      });
-  }, [selectedDeptId]);
+  const isLoading = loadingDepts || loadingRoles;
 
   useEffect(() => {
     if (editRole) {
@@ -154,41 +122,25 @@ export default function RolesPage() {
       return;
     }
 
-    setSaving(true);
     setError("");
 
     try {
-      const url = editRole
-        ? `/api/departments/${selectedDeptId}/roles/${editRole.id}`
-        : `/api/departments/${selectedDeptId}/roles`;
-      const method = editRole ? "PATCH" : "POST";
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+      // ✅ 使用 TanStack Query mutation（自动刷新）
+      await saveRole.mutateAsync({
+        id: editRole?.id,
+        departmentId: selectedDeptId,
+        data: {
+          name: form.name,
+          description: form.description,
+          permissionIds: form.permissionIds,
+        },
       });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "操作失败");
-        setSaving(false);
-        return;
-      }
 
       toast.success(editRole ? "角色更新成功" : "角色创建成功");
       setDialogOpen(false);
       setEditRole(null);
-
-      // 重新获取角色列表
-      const rolesRes = await fetch(`/api/departments/${selectedDeptId}/roles`);
-      const rolesData = await rolesRes.json();
-      setRoles(rolesData.data);
-    } catch {
-      setError("网络错误");
-    } finally {
-      setSaving(false);
+    } catch (err: any) {
+      setError(err.message || "操作失败");
     }
   }
 
@@ -196,28 +148,22 @@ export default function RolesPage() {
     if (!deleteTarget || !selectedDeptId) return;
 
     try {
-      const res = await fetch(
-        `/api/departments/${selectedDeptId}/roles/${deleteTarget.id}`,
-        { method: "DELETE" }
-      );
+      // ✅ 使用 TanStack Query mutation（自动刷新）
+      await deleteRole.mutateAsync({
+        departmentId: selectedDeptId,
+        roleId: deleteTarget.id,
+      });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        toast.error(data.error || "删除失败");
-        return;
-      }
-
-      toast.success("角色删除成功");
-      setRoles((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+      toast.success(`角色「${deleteTarget.name}」已删除`);
+    } catch (err: any) {
+      toast.error(err.message || "删除失败");
+    } finally {
       setDeleteTarget(null);
-    } catch {
-      toast.error("网络错误");
     }
   }
 
   // 按模块分组权限
-  const permissionsByModule = permissions.reduce(
+  const permissionsByModule = (permissions || []).reduce(
     (acc, p) => {
       if (!acc[p.module]) acc[p.module] = [];
       acc[p.module].push(p);
@@ -242,7 +188,7 @@ export default function RolesPage() {
               <SelectValue placeholder="选择部门" />
             </SelectTrigger>
             <SelectContent>
-              {departments.map((dept) => (
+              {(departments || []).map((dept) => (
                 <SelectItem key={dept.id} value={dept.id}>
                   {dept.name}
                 </SelectItem>
@@ -266,13 +212,13 @@ export default function RolesPage() {
       <Card>
         <CardHeader></CardHeader>
         <CardContent>
-          {loading ? (
+          {isLoading ? (
             <div className="space-y-2">
               {[1, 2, 3].map((i) => (
                 <Skeleton key={i} className="h-16 w-full" />
               ))}
             </div>
-          ) : roles.length === 0 ? (
+          ) : (roles || []).length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               {selectedDeptId
                 ? "该部门暂无角色"
@@ -291,7 +237,7 @@ export default function RolesPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {roles.map((role) => (
+                {(roles || []).map((role) => (
                   <TableRow key={role.id}>
                     <TableCell className="font-medium">{role.name}</TableCell>
                     <TableCell className="text-muted-foreground">
@@ -405,8 +351,8 @@ export default function RolesPage() {
               >
                 取消
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" disabled={saveRole.isPending}>
+                {saveRole.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {editRole ? "保存" : "创建"}
               </Button>
             </DialogFooter>

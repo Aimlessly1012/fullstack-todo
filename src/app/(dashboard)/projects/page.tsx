@@ -34,6 +34,10 @@ import { Plus, Search, Pencil, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { useDebounce } from "@/hooks/use-debounce";
+import { useProjects, useDeleteProject, useUpdateProjectStatus } from "@/hooks/use-projects";
+import { useUsers } from "@/hooks/use-users";
+import { useDepartments } from "@/hooks/use-departments";
 
 type ProjectStatus = "planning" | "active" | "completed" | "archived";
 
@@ -97,55 +101,31 @@ const EMPTY_FORM = {
 };
 
 export default function ProjectsPage() {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
-
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editProject, setEditProject] = useState<Project | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState(EMPTY_FORM);
 
-  const [users, setUsers] = useState<User[]>([]);
-  const [departments, setDepartments] = useState<
-    (Department & { depth: number })[]
-  >([]);
+  // ✅ 防抖搜索
+  const debouncedKeyword = useDebounce(keyword, 500);
 
-  async function fetchProjects() {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        pageSize: "10",
-        ...(keyword && { keyword }),
-        ...(statusFilter && { status: statusFilter }),
-      });
-      const res = await fetch(`/api/projects?${params}`);
-      const data = await res.json();
-      setProjects(data.data);
-      setTotal(data.total);
-    } finally {
-      setLoading(false);
-    }
-  }
+  // ✅ 使用 TanStack Query（带缓存）
+  const { data: projectsData, isLoading } = useProjects(page, debouncedKeyword);
+  const deleteProject = useDeleteProject();
+  const updateStatus = useUpdateProjectStatus();
 
-  useEffect(() => {
-    fetchProjects();
-  }, [page, keyword, statusFilter]);
+  // 获取用户和部门列表（用于表单选择）
+  const { data: usersData } = useUsers(1, "");
+  const { data: departmentsData } = useDepartments();
 
-  useEffect(() => {
-    fetch("/api/users?pageSize=200")
-      .then((r) => r.json())
-      .then((d) => setUsers(d.data ?? []));
-    fetch("/api/departments")
-      .then((r) => r.json())
-      .then((d) => setDepartments(flattenDepts(d.data ?? [])));
-  }, []);
+  const projects = projectsData?.data || [];
+  const total = projectsData?.total || 0;
+  const users = usersData?.data || [];
+  const departments = departmentsData ? flattenDepts(departmentsData) : [];
 
   useEffect(() => {
     if (editProject) {
@@ -238,22 +218,13 @@ export default function ProjectsPage() {
     if (!deleteTarget) return;
 
     try {
-      const res = await fetch(`/api/projects/${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        toast.error(data.error || "删除失败");
-        return;
-      }
-
+      // ✅ 使用 TanStack Query mutation（自动刷新）
+      await deleteProject.mutateAsync(deleteTarget.id);
       toast.success("项目删除成功");
-      fetchProjects();
+    } catch (err: any) {
+      toast.error(err.message || "删除失败");
+    } finally {
       setDeleteTarget(null);
-    } catch {
-      toast.error("网络错误");
     }
   }
 
@@ -310,7 +281,7 @@ export default function ProjectsPage() {
         </CardHeader>
 
         <CardContent>
-          {loading ? (
+          {isLoading ? (
             <div className="space-y-2">
               {[1, 2, 3].map((i) => (
                 <Skeleton key={i} className="h-16 w-full" />
@@ -628,8 +599,8 @@ export default function ProjectsPage() {
               >
                 取消
               </Button>
-              <Button type="submit" disabled={saving}>
-                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" disabled={false}>
+                {false && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {editProject ? "保存" : "创建"}
               </Button>
             </DialogFooter>
